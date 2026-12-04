@@ -400,6 +400,7 @@ if ONLY is not None:
     ACCOUNTS = [ACCOUNTS[ONLY]]
 QUERY_ONLY = "--query" in sys.argv
 NO_DESKTOP = "--no-desktop" in sys.argv
+FAST = "--fast" in sys.argv
 
 # ---------- 基础 ----------
 def new_api(tok):
@@ -1614,29 +1615,39 @@ def run_account(idx, acc, do_desktop):
         except Exception as e:
             log("   ⚠️%s 跳过: %s" % (fn.__name__, str(e)[:70]))
 
-    _safe(t_accept_all, s, uid, nick, log)
-    _safe(t_sign, s, uid, nick, log)
-    _safe(t_team_3, s, uid, nick, log)
-    _safe(t_buddy_apps, s, uid, nick, log)
-    _safe(t_theme, s, uid, nick, log)
-    _safe(t_library, s, uid, nick, log)
-    _safe(t_canvas_automation, s, uid, nick, log)
-    _safe(t_expert_5, s, uid, nick, log)
-    _safe(t_expert_experience_tasks, s, uid, nick, log)
-    _safe(t_template_5, s, uid, nick, log)
-    _safe(t_glm52, s, uid, nick, log)
-    _safe(t_black_cat, s, uid, nick, log)
-    _safe(t_badges, s, uid, nick, log)
-    _safe(t_lottery, s, uid, nick, log)
-    _safe(t_blindbox, s, uid, nick, log)
-    _safe(t_buddy_info, s, uid, nick, log)
-    _safe(t_travel, s, uid, nick, log)
-    _safe(t_redeem, s, uid, nick, log, streak.get("days"))
-    _safe(t_gift_compensation, s, uid, nick, log)
-    _safe(t_first_buddy, s, uid, nick, log)
-    _safe(t_makeup, s, uid, nick, log)
-    _safe(t_workstation, s, uid, nick, log, tok)
-    _safe(t_unknown_tasks, s, uid, nick, log)
+    tasks = [
+        (t_accept_all, (s, uid, nick, log)),
+        (t_sign, (s, uid, nick, log)),
+        (t_team_3, (s, uid, nick, log)),
+        (t_buddy_apps, (s, uid, nick, log)),
+        (t_theme, (s, uid, nick, log)),
+        (t_library, (s, uid, nick, log)),
+        (t_canvas_automation, (s, uid, nick, log)),
+        (t_expert_5, (s, uid, nick, log)),
+        (t_expert_experience_tasks, (s, uid, nick, log)),
+        (t_template_5, (s, uid, nick, log)),
+        (t_glm52, (s, uid, nick, log)),
+        (t_black_cat, (s, uid, nick, log)),
+        (t_badges, (s, uid, nick, log)),
+        (t_lottery, (s, uid, nick, log)),
+        (t_blindbox, (s, uid, nick, log)),
+        (t_buddy_info, (s, uid, nick, log)),
+        (t_travel, (s, uid, nick, log)),
+        (t_redeem, (s, uid, nick, log, streak.get("days"))),
+        (t_gift_compensation, (s, uid, nick, log)),
+        (t_first_buddy, (s, uid, nick, log)),
+        (t_makeup, (s, uid, nick, log)),
+        (t_workstation, (s, uid, nick, log, tok)),
+        (t_unknown_tasks, (s, uid, nick, log)),
+    ]
+    # --fast：只做签到 + 零成本查询/领取，跳过需要真实对话的成长任务
+    FAST_KEEP = {"t_accept_all", "t_sign", "t_badges", "t_lottery", "t_blindbox",
+                 "t_buddy_info", "t_travel", "t_redeem", "t_gift_compensation",
+                 "t_first_buddy", "t_makeup", "t_unknown_tasks"}
+    for fn, a in tasks:
+        if FAST and fn.__name__ not in FAST_KEEP:
+            continue
+        _safe(fn, *a)
     # 领奖
     log("  🎁 ── 领奖 ──")
     r = s.get(BASE + "/v2/activity/growth/tasks", timeout=25, verify=False).json()
