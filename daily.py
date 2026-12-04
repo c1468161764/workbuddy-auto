@@ -1629,7 +1629,7 @@ def run_account(idx, acc, do_desktop):
     _safe(t_gift_compensation, s, uid, nick, log)
     _safe(t_first_buddy, s, uid, nick, log)
     _safe(t_makeup, s, uid, nick, log)
-    _safe(t_workstation, s, uid, nick, tok)
+    _safe(t_workstation, s, uid, nick, log, tok)
     _safe(t_unknown_tasks, s, uid, nick, log)
     # 领奖
     log("  🎁 ── 领奖 ──")
