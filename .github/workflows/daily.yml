@@ -8,7 +8,7 @@ on:
     - cron: "0 5 * * *"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: daily
@@ -62,3 +62,31 @@ jobs:
           STATE_REPO: ${{ github.repository_owner }}/workbuddy-token-state
           WB_STATE_PAT: ${{ secrets.WB_STATE_PAT }}
         run: python3 sync_state.py push
+
+      # 仓库连续 60 天没有提交活动，GitHub 会停掉定时任务。每 30 天补一次提交保持活性。
+      - name: Keep-alive heartbeat
+        if: always()
+        run: |
+          set +e
+          LAST=$(cat .github/heartbeat.txt 2>/dev/null)
+          NEED=1
+          if [ -n "$LAST" ]; then
+            LAST_TS=$(date -u -d "$LAST" +%s 2>/dev/null)
+            NOW_TS=$(date -u +%s)
+            if [ -n "$LAST_TS" ] && [ $((NOW_TS - LAST_TS)) -lt 2592000 ]; then NEED=0; fi
+          fi
+          if [ "$NEED" = "0" ]; then
+            echo "heartbeat is fresh, skip"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p .github
+          date -u +"%Y-%m-%dT%H:%M:%SZ" > .github/heartbeat.txt
+          git add -f .github/heartbeat.txt
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+            exit 0
+          fi
+          git commit -m "chore: heartbeat [skip ci]"
+          git push || echo "push failed, will retry on next run"
