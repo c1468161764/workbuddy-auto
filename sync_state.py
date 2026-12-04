@@ -64,6 +64,45 @@ def push():
 MAX_LOGS = 60
 
 
+def pull_file(local, remote):
+    """从私有仓库拉任意状态文件（用于 Trae 的 token 缓存等）。"""
+    url = "https://api.github.com/repos/%s/contents/%s" % (REPO, remote)
+    try:
+        d = call("GET", url + "?ref=main")
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            print("remote %s not found, skip" % remote)
+            return
+        raise
+    raw = base64.b64decode(d["content"])
+    with open(local, "wb") as f:
+        f.write(raw)
+    print("pulled %s -> %s (%d bytes)" % (remote, local, len(raw)))
+
+
+def push_file(local, remote):
+    """把任意状态文件推回私有仓库，内容没变则跳过。"""
+    if not os.path.exists(local):
+        print("local %s missing, skip" % local)
+        return
+    with open(local, "rb") as f:
+        raw = f.read()
+    url = "https://api.github.com/repos/%s/contents/%s" % (REPO, remote)
+    payload = {"message": "chore: update %s [skip ci]" % os.path.basename(remote),
+               "content": base64.b64encode(raw).decode(), "branch": "main"}
+    try:
+        d = call("GET", url + "?ref=main")
+        payload["sha"] = d["sha"]
+        if base64.b64decode(d["content"]) == raw:
+            print("%s unchanged" % remote)
+            return
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            raise
+    call("PUT", url, payload)
+    print("pushed %s" % remote)
+
+
 def trim_logs():
     """只保留最近 MAX_LOGS 个日志，按文件名(时间戳)排序删最旧的。"""
     try:
@@ -87,7 +126,7 @@ def trim_logs():
     return removed
 
 
-def push_log(path="run.log", outcome="unknown"):
+def push_log(path="run.log", outcome="unknown", suffix=""):
     """把完整运行日志推到私有仓库的 logs/ 目录，公有仓库的 Actions 控制台保持干净。"""
     if not os.path.exists(path):
         print("no log file, skip")
@@ -101,7 +140,7 @@ def push_log(path="run.log", outcome="unknown"):
         raw = raw[-300000:]
     # 固定用北京时间命名，避免 runner(UTC) 与本地(UTC+8) 混在一起导致排序错乱
     stamp = time.strftime("%Y-%m-%d_%H%M%S", time.gmtime(time.time() + 8 * 3600))
-    name = "logs/%s.log" % stamp
+    name = "logs/%s%s.log" % (stamp, suffix)
     payload = {
         "message": "log %s (%s) [skip ci]" % (stamp, outcome),
         "content": base64.b64encode(raw).decode(),
@@ -120,7 +159,12 @@ if __name__ == "__main__":
         sys.exit("STATE_REPO / WB_STATE_PAT missing")
     if action == "push-log":
         push_log(sys.argv[2] if len(sys.argv) > 2 else "run.log",
-                 sys.argv[3] if len(sys.argv) > 3 else "unknown")
+                 sys.argv[3] if len(sys.argv) > 3 else "unknown",
+                 sys.argv[4] if len(sys.argv) > 4 else "")
+    elif action == "pull-file":
+        pull_file(sys.argv[2], sys.argv[3])
+    elif action == "push-file":
+        push_file(sys.argv[2], sys.argv[3])
     elif action == "pull":
         pull()
     else:
