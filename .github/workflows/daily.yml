@@ -1,0 +1,47 @@
+name: Daily
+
+on:
+  workflow_dispatch:
+  schedule:
+    # UTC；对应北京时间 07:30 与 13:00
+    - cron: "30 23 * * *"
+    - cron: "0 5 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # token 状态存在私有仓库，用 PAT 拉取；本仓库（public）内不含任何凭证
+      - name: Restore token state
+        env:
+          STATE_REPO: ${{ github.repository_owner }}/workbuddy-token-state
+          WB_STATE_PAT: ${{ secrets.WB_STATE_PAT }}
+        run: python3 sync_state.py pull
+
+      - name: Install dependencies
+        run: python3 -m pip install --quiet --disable-pip-version-check requests
+
+      - name: Run daily task
+        id: daily
+        env:
+          WORKBUDDY_REFRESH_TOKEN: ${{ secrets.WORKBUDDY_REFRESH_TOKEN }}
+          PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
+        run: python3 daily.py --no-desktop
+
+      - name: Save token state
+        if: always()
+        env:
+          STATE_REPO: ${{ github.repository_owner }}/workbuddy-token-state
+          WB_STATE_PAT: ${{ secrets.WB_STATE_PAT }}
+        run: python3 sync_state.py push
