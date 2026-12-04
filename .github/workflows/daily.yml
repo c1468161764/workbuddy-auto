@@ -39,10 +39,22 @@ jobs:
           PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
         run: |
           # 周日(UTC 7)跑全量清理成长任务，其余日子只签到+领奖
+          set +e
           ARGS="--no-desktop"
           if [ "$(date -u +%u)" != "7" ]; then ARGS="$ARGS --fast"; fi
           echo "run: python3 daily.py $ARGS"
-          python3 daily.py $ARGS
+          # 输出重定向到文件，公有仓库的 Actions 控制台不显示任何账号数据
+          python3 daily.py $ARGS > run.log 2>&1
+          code=$?
+          echo "exit code: $code"
+          exit $code
+
+      - name: Upload log to private repo
+        if: always()
+        env:
+          STATE_REPO: ${{ github.repository_owner }}/workbuddy-token-state
+          WB_STATE_PAT: ${{ secrets.WB_STATE_PAT }}
+        run: python3 sync_state.py push-log run.log "${{ steps.daily.outcome }}"
 
       - name: Save token state
         if: always()
