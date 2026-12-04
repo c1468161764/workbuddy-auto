@@ -4,6 +4,7 @@ import base64
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -60,8 +61,37 @@ def push():
     print("state pushed")
 
 
+def push_log(path="run.log", outcome="unknown"):
+    """把完整运行日志推到私有仓库的 logs/ 目录，公有仓库的 Actions 控制台保持干净。"""
+    if not os.path.exists(path):
+        print("no log file, skip")
+        return
+    with open(path, "rb") as f:
+        raw = f.read()
+    if not raw.strip():
+        print("empty log, skip")
+        return
+    if len(raw) > 300000:
+        raw = raw[-300000:]
+    stamp = time.strftime("%Y-%m-%d_%H%M%S")
+    name = "logs/%s.log" % stamp
+    payload = {
+        "message": "log %s (%s) [skip ci]" % (stamp, outcome),
+        "content": base64.b64encode(raw).decode(),
+        "branch": "main",
+    }
+    call("PUT", "https://api.github.com/repos/%s/contents/%s" % (REPO, name), payload)
+    print("log uploaded: %s" % name)
+
+
 if __name__ == "__main__":
     action = sys.argv[1] if len(sys.argv) > 1 else "pull"
     if not REPO or not PAT:
         sys.exit("STATE_REPO / WB_STATE_PAT missing")
-    (pull if action == "pull" else push)()
+    if action == "push-log":
+        push_log(sys.argv[2] if len(sys.argv) > 2 else "run.log",
+                 sys.argv[3] if len(sys.argv) > 3 else "unknown")
+    elif action == "pull":
+        pull()
+    else:
+        push()
