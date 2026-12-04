@@ -61,6 +61,32 @@ def push():
     print("state pushed")
 
 
+MAX_LOGS = 60
+
+
+def trim_logs():
+    """只保留最近 MAX_LOGS 个日志，按文件名(时间戳)排序删最旧的。"""
+    try:
+        d = call("GET", "https://api.github.com/repos/%s/contents/logs" % REPO)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return 0
+        raise
+    files = [x for x in d if isinstance(x, dict) and x.get("type") == "file"]
+    if len(files) <= MAX_LOGS:
+        return 0
+    files.sort(key=lambda x: x["name"])
+    removed = 0
+    for f in files[:len(files) - MAX_LOGS]:
+        try:
+            call("DELETE", "https://api.github.com/repos/%s/contents/%s" % (REPO, f["path"]),
+                 {"message": "chore: prune old log [skip ci]", "branch": "main", "sha": f["sha"]})
+            removed += 1
+        except urllib.error.HTTPError as e:
+            print("prune failed %s: %s" % (f.get("name"), e.code))
+    return removed
+
+
 def push_log(path="run.log", outcome="unknown"):
     """把完整运行日志推到私有仓库的 logs/ 目录，公有仓库的 Actions 控制台保持干净。"""
     if not os.path.exists(path):
@@ -82,6 +108,9 @@ def push_log(path="run.log", outcome="unknown"):
     }
     call("PUT", "https://api.github.com/repos/%s/contents/%s" % (REPO, name), payload)
     print("log uploaded: %s" % name)
+    removed = trim_logs()
+    if removed:
+        print("pruned %d old log(s)" % removed)
 
 
 if __name__ == "__main__":
