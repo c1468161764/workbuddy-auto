@@ -11,7 +11,10 @@ on:
           - fast
           - full
         default: auto
-  # 定时触发由 Cloudflare Worker 负责（本仓库的 GitHub 自带 schedule 从未生效，已移除）
+  # 双保险：Cloudflare Worker 主触发（07:47 / 13:17），这里错开 20 分钟兜底
+  schedule:
+    - cron: "10 0 * * *"    # 北京 08:10
+    - cron: "40 5 * * *"    # 北京 13:40
 
 permissions:
   contents: write
