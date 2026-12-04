@@ -2,7 +2,9 @@ name: Trae
 
 on:
   workflow_dispatch:
-  # 定时由 Cloudflare Worker 触发（与 Daily 共用同一个 Worker）
+  # 双保险：Cloudflare Worker 主触发（09:00），这里错开 20 分钟兜底
+  schedule:
+    - cron: "20 1 * * *"    # 北京 09:20
 
 permissions:
   contents: read
