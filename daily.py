@@ -516,18 +516,24 @@ def chat_request_events(uid, nick, conv_id, prompt, txt):
 
 # ---------- 查询 ----------
 def queryCredits(s):
-    """积分查询：套餐总量/剩余/已用"""
+    """积分查询：各套餐剩余合计（与客户端「积分余额」一致）+ 明细"""
     try:
         r = s.post(BASE + "/billing/meter/get-user-resource-summary", json={}, timeout=20, verify=False).json()
         pkgs = r.get("data", {}).get("Packages", [])
         paid = r.get("data", {}).get("IsPaidUser")
-        out = []
-        for p in pkgs:
-            out.append("余%s/总%s(已用%s %s)" % (p.get("CycleRemainCapacity", "?").rstrip("0").rstrip("."),
-                                               p.get("CycleTotalCapacity", "?"),
-                                               p.get("CycleUsedCapacity", "?").rstrip("0").rstrip("."),
-                                               p.get("CapacityUnit", "credits")))
-        return "; ".join(out) if out else "无套餐数据", paid
+        if not pkgs:
+            return "无套餐数据", paid
+
+        def num(v):
+            try:
+                return float(v or 0)
+            except (TypeError, ValueError):
+                return 0.0
+
+        remain = sum(num(p.get("CycleRemainCapacity")) for p in pkgs)
+        detail = " + ".join("%g/%g" % (num(p.get("CycleRemainCapacity")), num(p.get("CycleTotalCapacity")))
+                            for p in pkgs)
+        return "余%.2f (明细 %s)" % (remain, detail), paid
     except Exception as e:
         return "查询失败:" + str(e)[:40], None
 
