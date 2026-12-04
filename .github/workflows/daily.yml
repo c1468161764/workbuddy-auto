@@ -15,6 +15,8 @@ on:
     # UTC；对应北京时间 07:30 与 13:00
     - cron: "30 23 * * *"
     - cron: "0 5 * * *"
+    # 临时：北京时间 14:17，用于验证 schedule 触发（验证通过后删除）
+    - cron: "17 6 * * *"
 
 permissions:
   contents: write
