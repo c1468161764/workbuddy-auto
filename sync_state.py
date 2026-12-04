@@ -99,7 +99,8 @@ def push_log(path="run.log", outcome="unknown"):
         return
     if len(raw) > 300000:
         raw = raw[-300000:]
-    stamp = time.strftime("%Y-%m-%d_%H%M%S")
+    # 固定用北京时间命名，避免 runner(UTC) 与本地(UTC+8) 混在一起导致排序错乱
+    stamp = time.strftime("%Y-%m-%d_%H%M%S", time.gmtime(time.time() + 8 * 3600))
     name = "logs/%s.log" % stamp
     payload = {
         "message": "log %s (%s) [skip ci]" % (stamp, outcome),
