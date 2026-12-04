@@ -11,12 +11,7 @@ on:
           - fast
           - full
         default: auto
-  schedule:
-    # UTC；对应北京时间 07:30 与 13:00
-    - cron: "30 23 * * *"
-    - cron: "0 5 * * *"
-    # 临时：北京时间 14:17，用于验证 schedule 触发（验证通过后删除）
-    - cron: "17 6 * * *"
+  # 定时触发由 Cloudflare Worker 负责（本仓库的 GitHub 自带 schedule 从未生效，已移除）
 
 permissions:
   contents: write
