@@ -2,6 +2,15 @@ name: Daily
 
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "auto=按星期自动 / fast=只签到 / full=全量"
+        type: choice
+        options:
+          - auto
+          - fast
+          - full
+        default: auto
   schedule:
     # UTC；对应北京时间 07:30 与 13:00
     - cron: "30 23 * * *"
@@ -17,7 +26,7 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -38,10 +47,15 @@ jobs:
           WORKBUDDY_REFRESH_TOKEN: ${{ secrets.WORKBUDDY_REFRESH_TOKEN }}
           PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
         run: |
-          # 周日(UTC 7)跑全量清理成长任务，其余日子只签到+领奖
+          # 默认按星期自动：周日(UTC 7)跑全量清理成长任务，其余日子只签到+领奖
           set +e
+          MODE="${{ inputs.mode }}"
+          if [ -z "$MODE" ] || [ "$MODE" = "auto" ]; then
+            if [ "$(date -u +%u)" = "7" ]; then MODE="full"; else MODE="fast"; fi
+          fi
           ARGS="--no-desktop"
-          if [ "$(date -u +%u)" != "7" ]; then ARGS="$ARGS --fast"; fi
+          if [ "$MODE" = "fast" ]; then ARGS="$ARGS --fast"; fi
+          echo "mode: $MODE"
           echo "run: python3 daily.py $ARGS"
           # 输出重定向到文件，公有仓库的 Actions 控制台不显示任何账号数据
           python3 daily.py $ARGS > run.log 2>&1
