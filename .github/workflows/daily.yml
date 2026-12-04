@@ -37,7 +37,12 @@ jobs:
         env:
           WORKBUDDY_REFRESH_TOKEN: ${{ secrets.WORKBUDDY_REFRESH_TOKEN }}
           PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
-        run: python3 daily.py --no-desktop
+        run: |
+          # 周日(UTC 7)跑全量清理成长任务，其余日子只签到+领奖
+          ARGS="--no-desktop"
+          if [ "$(date -u +%u)" != "7" ]; then ARGS="$ARGS --fast"; fi
+          echo "run: python3 daily.py $ARGS"
+          python3 daily.py $ARGS
 
       - name: Save token state
         if: always()
