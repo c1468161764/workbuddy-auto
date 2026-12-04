@@ -11,10 +11,7 @@ on:
           - fast
           - full
         default: auto
-  # 双保险：Cloudflare Worker 主触发（07:47 / 13:17），这里错开 20 分钟兜底
-  schedule:
-    - cron: "10 0 * * *"    # 北京 08:10
-    - cron: "40 5 * * *"    # 北京 13:40
+  # 定时触发统一由 Cloudflare Worker 负责
 
 permissions:
   contents: write
