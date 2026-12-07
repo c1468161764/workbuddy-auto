@@ -16,6 +16,10 @@ on:
 permissions:
   contents: write
 
+# 统一时区：脚本里的 date.today()、日志时间戳一律按北京时间
+env:
+  TZ: Asia/Shanghai
+
 concurrency:
   group: daily
   cancel-in-progress: false
