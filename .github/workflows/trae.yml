@@ -7,6 +7,10 @@ on:
 permissions:
   contents: read
 
+# 统一时区：脚本里的日期计算、日志时间戳一律按北京时间
+env:
+  TZ: Asia/Shanghai
+
 concurrency:
   group: trae
   cancel-in-progress: false
