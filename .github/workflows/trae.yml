@@ -48,8 +48,8 @@ jobs:
             echo "===== 第 $i 次尝试 =====" >> trae.log
             python3 trae_checkin.py >> trae.log 2>&1
             code=$?
-            # 未遇到限流就结束（已签、成功、真失败都不再重试）
-            if ! grep -qE "9074|参与用户太多|待重试" trae.log; then
+            # 只有真的被限流才重试；汇总行的「待重试 0」不算
+            if ! grep -qE "9074|参与用户太多" trae.log; then
               break
             fi
             if [ $i -lt 3 ]; then
