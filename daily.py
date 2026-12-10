@@ -357,17 +357,22 @@ def auto_refresh():
     print("🔑 检查到 %d 个账号需要续期..." % len(due))
     updated = {}
     for user, ent in due.items():
+        old_at = ent.get("access_token", "")
         try:
             at, nrt = refresh_one(ent.get("refresh_token", ""))
-        except Exception:
-            at, nrt = None, "err"
+        except Exception as e:
+            at, nrt = None, (str(e)[:80] or "err")
         if at:
             store[user] = {"refresh_token": nrt, "access_token": at,
                            "updated": time.strftime("%Y-%m-%d %H:%M")}
             updated[user] = at
             print("   🔄 %s token已自动续期(新有效期90天)" % user)
+        elif old_at:
+            # 续期通道坏了，但手里的 AT 可能还有效，别让账号直接掉线
+            updated[user] = old_at
+            print("   ⚠️ %s 续期失败: %s —— 改用现有 AT 继续" % (user, nrt))
         else:
-            print("   ⚠️ %s 续期失败: %s" % (user, nrt))
+            print("   ⚠️ %s 续期失败: %s（无可用 AT，跳过）" % (user, nrt))
         time.sleep(1)
     if updated:
         json.dump(store, open(REFRESH_STORE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
