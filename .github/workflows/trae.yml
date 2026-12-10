@@ -42,8 +42,21 @@ jobs:
         run: |
           set +e
           # 输出重定向到文件，公有仓库的 Actions 控制台不显示账号数据
-          python3 trae_checkin.py > trae.log 2>&1
-          code=$?
+          : > trae.log
+          code=0
+          for i in 1 2 3; do
+            echo "===== 第 $i 次尝试 =====" >> trae.log
+            python3 trae_checkin.py >> trae.log 2>&1
+            code=$?
+            # 未遇到限流就结束（已签、成功、真失败都不再重试）
+            if ! grep -qE "9074|参与用户太多|待重试" trae.log; then
+              break
+            fi
+            if [ $i -lt 3 ]; then
+              echo "限流中，90 秒后重试" 
+              sleep 90
+            fi
+          done
           echo "exit code: $code"
           exit $code
 
